@@ -5,7 +5,7 @@ import (
 	"path/filepath"
 )
 
-// Install writes version file but FAILS to update CURRENT (bug).
+// Install writes version file and updates CURRENT pointer atomically.
 func Install(dir string, version int, payload []byte) error {
 	if err := os.MkdirAll(dir, 0o755); err != nil {
 		return err
@@ -15,8 +15,15 @@ func Install(dir string, version int, payload []byte) error {
 	if err := os.WriteFile(tmp, payload, 0o644); err != nil {
 		return err
 	}
-	return os.Rename(tmp, name)
-	// BUG: CURRENT not updated
+	if err := os.Rename(tmp, name); err != nil {
+		return err
+	}
+	cur := filepath.Join(dir, "CURRENT")
+	ctmp := cur + ".tmp"
+	if err := os.WriteFile(ctmp, []byte(filepath.Base(name)+"\n"), 0o644); err != nil {
+		return err
+	}
+	return os.Rename(ctmp, cur)
 }
 
 func Current(dir string) (string, error) {
